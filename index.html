@@ -4,8 +4,12 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>IoT Kandang Ayam - Petelur</title>
+<title>IoT Kandang Ayam Monitoring</title>
+
+<!-- MQTT.js -->
 <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+<!-- Chart.js -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
@@ -232,9 +236,10 @@ footer {
 <header>
     <div class="header-content">
         <div>
-            <h1>🐔 IoT Kandang Ayam - Petelur</h1>
+            <h1>🐔 IoT Kandang Ayam Monitoring</h1>
             <p>ESP32 | MQTT | JSON | HiveMQ</p>
         </div>
+
         <div id="mqttStatus" class="connection">
             Connecting...
         </div>
@@ -242,91 +247,125 @@ footer {
 </header>
 
 <main>
+
     <h2 class="section-title">Monitoring Sensor</h2>
+
+    <!-- SENSOR CARDS -->
     <section class="cards">
+
         <div class="card">
+            <div class="card-icon">🌡️</div>
             <div class="card-label">Temperature</div>
             <div class="card-value">
                 <span id="temperature">--</span>
                 <span class="card-unit">°C</span>
             </div>
         </div>
+
         <div class="card">
+            <div class="card-icon">💧</div>
             <div class="card-label">Humidity</div>
             <div class="card-value">
                 <span id="humidity">--</span>
                 <span class="card-unit">%</span>
             </div>
         </div>
+
         <div class="card">
+            <div class="card-icon">🌫️</div>
             <div class="card-label">Gas MQ-2</div>
             <div class="card-value" id="gas">--</div>
             <div class="card-unit">Analog Value</div>
         </div>
+
         <div class="card">
             <div class="card-icon">📡</div>
             <div class="card-label">MQTT Message</div>
             <div class="card-value" id="messageCount">0</div>
             <div class="card-unit">Messages Received</div>
         </div>
+
     </section>
 
+    <!-- STATUS UDARA -->
     <section class="status-card">
         <h2 class="section-title">Status Kualitas Udara</h2>
+
         <div id="airStatus" class="status-value">
             Menunggu Data...
         </div>
+
         <p style="font-size:12px;color:#64748b;margin-top:10px">
             Status berdasarkan pembacaan sensor MQ-2
         </p>
     </section>
+
+    <!-- CHART -->
     <h2 class="section-title">Grafik Monitoring</h2>
+
     <section class="charts">
+
         <div class="chart-card">
-            <h3></h3>Grafik Temperature</h3>
+            <h3>🌡️ Grafik Temperature</h3>
             <div class="chart-container">
                 <canvas id="temperatureChart"></canvas>
             </div>
         </div>
+
         <div class="chart-card">
-            <h3>Grafik Humidity</h3>
+            <h3>💧 Grafik Humidity</h3>
             <div class="chart-container">
                 <canvas id="humidityChart"></canvas>
             </div>
         </div>
+
     </section>
 
+    <!-- INFORMASI MQTT -->
     <section class="info-card">
+
         <h2 class="section-title">Informasi MQTT</h2>
+
         <div class="info-row">
             <span>Broker</span>
             <strong>broker.hivemq.com</strong>
         </div>
+
         <div class="info-row">
             <span>Protocol</span>
             <strong>MQTT over WebSocket (WSS)</strong>
         </div>
+
         <div class="info-row">
             <span>Topic</span>
             <strong>selogiri/kandang1/data</strong>
         </div>
+
         <div class="info-row">
             <span>Last Update</span>
             <strong id="lastUpdate">Belum ada data</strong>
         </div>
+
         <div class="info-row">
             <span>Connection</span>
             <strong id="connectionInfo">Connecting...</strong>
         </div>
+
     </section>
 
+    <!-- JSON PAYLOAD -->
     <section class="info-card">
+
         <h2 class="section-title">JSON Payload</h2>
+
         <p style="font-size:12px;color:#64748b">
             Data asli yang diterima dari ESP32 melalui MQTT.
         </p>
-        <pre id="jsonData">Menunggu data JSON...</pre
+
+        <pre id="jsonData">Menunggu data JSON...</pre>
+
     </section>
+
 </main>
 
 <footer>
@@ -334,58 +373,101 @@ footer {
     <br><br>
     ESP32 + MQ-2 + DHT22 + MQTT JSON
 </footer>
+
 <script>
 
-const MQTT_BROKER = "wss://broker.hivemq.com:8884/mqtt";
-const MQTT_TOPIC = "selogiri/kandang1/data";
-const mqttStatus = document.getElementById("mqttStatus");
-const connectionInfo = document.getElementById("connectionInfo");
+// ====================================
+// KONFIGURASI MQTT
+// ====================================
+
+const MQTT_BROKER =
+    "wss://broker.hivemq.com:8884/mqtt";
+
+const MQTT_TOPIC =
+    "selogiri/kandang1/data";
+
+const mqttStatus =
+    document.getElementById("mqttStatus");
+
+const connectionInfo =
+    document.getElementById("connectionInfo");
+
 let messageCount = 0;
+
+// ====================================
+// MQTT CONNECTION
+// ====================================
 
 const client = mqtt.connect(MQTT_BROKER, {
     clientId: "DashboardKandang_" +
         Math.random().toString(16).substring(2, 10),
+
     clean: true,
     connectTimeout: 10000,
     reconnectPeriod: 3000
 });
 
+// ====================================
+// STATUS KONEKSI
+// ====================================
+
 client.on("connect", function () {
+
     mqttStatus.innerText = "● MQTT Connected";
     mqttStatus.style.background = "#16a34a";
+
     connectionInfo.innerText = "Connected";
-    console.log("MQTT Connected!")
+
+    console.log("MQTT Connected!");
+
     client.subscribe(MQTT_TOPIC, function (err) {
+
         if (err) {
             console.error("Subscribe Error:", err);
         } else {
             console.log("Subscribe Topic:", MQTT_TOPIC);
         }
+
     });
+
 });
 
 client.on("reconnect", function () {
+
     mqttStatus.innerText = "Reconnecting...";
     mqttStatus.style.background = "#d97706";
+
     connectionInfo.innerText = "Reconnecting";
+
 });
 
 client.on("offline", function () {
+
     mqttStatus.innerText = "● MQTT Offline";
     mqttStatus.style.background = "#dc2626";
+
     connectionInfo.innerText = "Offline";
+
 });
 
 client.on("error", function (error) {
+
     console.error("MQTT Error:", error);
+
 });
+
+// ====================================
+// GRAFIK TEMPERATURE
+// ====================================
 
 const tempChart = new Chart(
     document.getElementById("temperatureChart"),
     {
         type: "line",
+
         data: {
             labels: [],
+
             datasets: [{
                 label: "Temperature (°C)",
                 data: [],
@@ -397,7 +479,8 @@ const tempChart = new Chart(
 
         options: {
             responsive: true,
-            maintainAspectRatio: false
+            maintainAspectRatio: false,
+
             scales: {
                 y: {
                     beginAtZero: false
@@ -407,12 +490,18 @@ const tempChart = new Chart(
     }
 );
 
+// ====================================
+// GRAFIK HUMIDITY
+// ====================================
+
 const humChart = new Chart(
     document.getElementById("humidityChart"),
     {
         type: "line",
+
         data: {
             labels: [],
+
             datasets: [{
                 label: "Humidity (%)",
                 data: [],
@@ -425,6 +514,7 @@ const humChart = new Chart(
         options: {
             responsive: true,
             maintainAspectRatio: false,
+
             scales: {
                 y: {
                     beginAtZero: true,
@@ -435,47 +525,83 @@ const humChart = new Chart(
     }
 );
 
+// ====================================
+// FUNGSI UPDATE GRAFIK
+// ====================================
+
 function updateChart(chart, value) {
+
     const time = new Date().toLocaleTimeString(
         "id-ID"
     );
 
     chart.data.labels.push(time);
+
     chart.data.datasets[0].data.push(value);
+
     // Menyimpan maksimal 20 data
     if (chart.data.labels.length > 20) {
+
         chart.data.labels.shift();
+
         chart.data.datasets[0].data.shift();
+
     }
 
     chart.update("none");
 }
-  
+
+// ====================================
+// FUNGSI UPDATE STATUS GAS
+// ====================================
+
 function updateAirStatus(status) {
+
     const element =
         document.getElementById("airStatus");
+
     element.innerText = status;
+
     element.className = "status-value";
+
     if (status === "UDARA BERSIH") {
+
         element.classList.add("status-safe");
+
     }
+
     else if (status === "GAS TERDETEKSI") {
+
         element.classList.add("status-warning");
+
     }
+
     else if (status === "BAHAYA GAS/ASAP") {
+
         element.classList.add("status-danger");
+
     }
+
     else {
+
         element.style.color = "#64748b";
+
     }
 }
 
+// ====================================
+// MENERIMA DATA MQTT JSON
+// ====================================
+
 client.on("message", function (topic, payload) {
+
     try {
+
         // JSON Parsing
         const data = JSON.parse(
             payload.toString()
         );
+
         // Validasi data JSON
         if (
             !Number.isFinite(data.gas) ||
@@ -483,7 +609,9 @@ client.on("message", function (topic, payload) {
             !Number.isFinite(data.humidity) ||
             typeof data.status_gas !== "string"
         ) {
+
             throw new Error("Format JSON tidak sesuai");
+
         }
 
         // Update data sensor
@@ -535,15 +663,23 @@ client.on("message", function (topic, payload) {
             null,
             4
         );
+
         console.log("Data MQTT:", data);
+
     }
+
     catch (error) {
+
         console.error(
             "JSON Parsing Error:",
             error
         );
+
     }
+
 });
+
 </script>
+
 </body>
 </html>
